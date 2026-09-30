@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DocuQuery AI</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">D</span> DOCUQUERY <span class="accent">AI</span></div>
+    <div id="status" class="status" title="Server status">●</div>
+  </header>
+
+  <main class="layout">
+    <section class="panel docs">
+      <h2>Documents</h2>
+      <label class="btn primary" for="file-input">Upload PDF</label>
+      <input id="file-input" type="file" accept="application/pdf,.pdf" hidden>
+      <div id="dropzone" class="dropzone" tabindex="0">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l5 5h-3v6h-4V8H7l5-5zM5 18h14v2H5z"/></svg>
+        <span>Drag and drop a PDF here</span>
+      </div>
+      <div id="upload-progress" class="progress" hidden><div></div><span>Processing…</span></div>
+      <ul id="doc-list" class="doc-list"></ul>
+      <p id="doc-empty" class="muted">No documents yet.</p>
+    </section>
+
+    <section class="panel chat">
+      <div class="chat-head">
+        <h2>Chat</h2>
+        <div id="chat-title" class="chat-title">Select or upload a document</div>
+      </div>
+      <div id="messages" class="messages" aria-live="polite"></div>
+      <form id="ask-form" class="ask">
+        <input id="question" type="text" placeholder="Type your question…" autocomplete="off" disabled maxlength="2000">
+        <button id="send" type="submit" class="send" disabled aria-label="Send">
+          <svg viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg>
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <template id="doc-item">
+    <li class="doc">
+      <div class="doc-icon">PDF</div>
+      <div class="doc-meta">
+        <div class="doc-name"></div>
+        <div class="doc-info muted"></div>
+      </div>
+      <button class="icon-btn delete" title="Delete document" aria-label="Delete document">✕</button>
+    </li>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>

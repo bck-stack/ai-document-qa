@@ -16,26 +16,56 @@ Instantly extract insights and answers from any PDF document using natural langu
 
 ## Tech Stack
 
-- **FastAPI** — async Python backend
-- **OpenAI API** — embeddings (`text-embedding-3-small`) + chat (`gpt-4o-mini`)
-- **pdfplumber** — structured PDF text extraction
-- **NumPy** — cosine similarity for vector search
+- **FastAPI** — async Python backend (blocking work runs in worker threads)
+- **OpenAI API** — embeddings (`text-embedding-3-small`) + chat (`gpt-4o-mini`), configurable
+- **pdfplumber** — page-aware PDF text extraction
+- **NumPy** — vectorised cosine similarity search
 - **Vanilla JS frontend** — no build step required
+
+---
+
+## Project Structure
+
+```
+enterprise-ai-document-qa/
+├── backend/
+│   ├── main.py        # API routes, OpenAI calls, error handling
+│   ├── rag.py         # extraction, chunking, vector search, persistent store
+│   ├── tests/         # pytest (fake embeddings, real PDFs — no API key needed)
+│   └── .env.example
+└── frontend/          # index.html · styles.css · app.js (served by the backend)
+```
 
 ---
 
 ## Setup
 
 ```bash
-git clone https://github.com/bck-stack/ai-document-qa
-cd ai-document-qa/backend
+git clone https://github.com/bck-stack/enterprise-ai-document-qa
+cd enterprise-ai-document-qa/backend
 pip install -r requirements.txt
 cp .env.example .env
 # Add your OpenAI API key
 uvicorn main:app --reload
 ```
 
-Open `http://localhost:8000` to use the app.
+Open `http://localhost:8000` to use the app. The server starts without a key too — `/health` reports
+`ai_configured: false` and the status dot in the UI turns amber.
+
+---
+
+## How it works
+
+1. **Upload** — the PDF is validated (type, size, `%PDF` header), text is extracted page by page.
+2. **Chunk** — overlapping word windows (`CHUNK_SIZE` / `CHUNK_OVERLAP`), each tagged with its page number.
+3. **Embed** — chunks are embedded in batches and L2-normalised; the index is saved to `DATA_DIR`,
+   so documents survive a restart.
+4. **Ask** — the question is embedded, the `TOP_K` closest chunks are found with one matrix product,
+   and the model answers **only** from those numbered excerpts, citing them as `[1]`, `[2]`.
+5. **Sources** — every answer returns the excerpts with page numbers and similarity scores.
+
+Scanned PDFs without a text layer, encrypted/corrupt files, missing keys and provider rate limits
+all return clear error messages instead of a server error.
 
 ---
 
@@ -43,10 +73,13 @@ Open `http://localhost:8000` to use the app.
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/health` | Service health check |
+| GET | `/health` | Service health + whether the AI key is configured |
 | POST | `/upload` | Upload a PDF document |
 | POST | `/ask` | Ask a question about a document |
-| GET | `/documents` | List all loaded documents |
+| GET | `/documents` | List loaded documents |
+| DELETE | `/documents/{id}` | Delete a document and its index |
+
+Interactive docs: `http://localhost:8000/docs`
 
 ---
 
@@ -56,7 +89,7 @@ Open `http://localhost:8000` to use the app.
 # Upload a PDF
 curl -X POST http://localhost:8000/upload \
   -F "file=@invoice.pdf"
-# Returns: {"document_id": "abc-123", "chunks": 14}
+# Returns: {"document_id": "abc-123", "filename": "invoice.pdf", "chunks": 14, "pages": 3, ...}
 
 # Ask a question
 curl -X POST http://localhost:8000/ask \
@@ -68,10 +101,21 @@ curl -X POST http://localhost:8000/ask \
 
 ```json
 {
-  "answer": "The total amount on the invoice is $4,250.00, including VAT.",
-  "sources": ["...line items: consulting 40h × $100...", "...Total: $4,250.00 (VAT incl.)..."],
+  "answer": "The total amount on the invoice is $4,250.00, including VAT [1].",
+  "sources": [
+    {"ref": 1, "page": 2, "score": 0.812, "excerpt": "...Total: $4,250.00 (VAT incl.)..."},
+    {"ref": 2, "page": 2, "score": 0.644, "excerpt": "...line items: consulting 40h × $100..."}
+  ],
   "document_id": "abc-123"
 }
+```
+
+## Tests
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+pytest -q
 ```
 
 ---
